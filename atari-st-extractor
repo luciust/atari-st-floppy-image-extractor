@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -e
+
+# Path setup
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV_DIR="$SCRIPT_DIR/.venv"
+
+# Create virtual environment if it doesn't exist
+if [ ! -d "$VENV_DIR" ]; then
+    echo "[*] Setting up Python virtual environment for Atari ST Floppy Image Extractor..."
+    python3 -m venv "$VENV_DIR"
+    "$VENV_DIR/bin/pip" install --quiet --upgrade pip
+    "$VENV_DIR/bin/pip" install --quiet textual rich
+fi
+
+# Execute application using virtual environment python
+PYTHONPATH="$SCRIPT_DIR:$PYTHONPATH" exec "$VENV_DIR/bin/python" -m atari_st_extractor.cli "$@"
