@@ -10,7 +10,7 @@ This document details production deployment, system-wide installation, standalon
 - **Target OS**: Linux (x86_64, ARM64, ARMv7)
 - **Runtime Environment**: Python >= 3.8
 - **Core Dependencies**: `textual`, `rich`
-- **Data Integrity Guarantee**: Read-only image parsing (floppy `.st` and `.msa` files are opened in binary read mode; original disk images are never modified).
+- **Data Integrity Guarantee**: Existing floppy `.st` and `.msa` files are opened in binary read mode when browsing/extracting; `.st` writes use atomic in-memory snapshots before persisting on explicit create/copy operations.
 
 ---
 

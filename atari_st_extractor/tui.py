@@ -26,15 +26,17 @@ class HelpModal(ModalScreen):
 ### ⌨️ Keyboard Shortcuts & Controls
 * **Tab** : Switch focus between Atari ST Floppy pane and Linux Host filesystem pane
 * **Up / Down** : Move selection cursor in current table
-* **Enter** : Open directory, select image, or preview file
-* **Space** : Select / Unselect entry for batch extraction
+* **Enter** : Open directory, load `.st`/`.msa` image, or preview file
+* **Space** : Select / Unselect entry in active pane for batch copy/extraction
 * **F1** or **?** : Open this Help screen
 * **F2** or **o** : Open / Load Atari ST `.st` or `.msa` floppy image file (navigate folders & parent `..`)
 * **F3** or **v** : Preview selected file in `.st` disk (Text & Hex modes)
 * **F4** or **g** : Go to custom Linux Host destination directory path
-* **F5** or **c** : Copy / Extract selected file(s) or folder(s) to Linux Host destination
+* **F5** or **c** : Copy selected file(s)/folder(s) between active pane and other pane (ST ↔ Host)
 * **F6** or **a** : Extract ALL floppy disk contents recursively to Linux target directory
 * **F7** or **n** : Create new folder in Linux Host directory
+* **F8** or **e** : Create new empty 720KB Atari ST `.st` floppy image in Host directory
+* **F9** or **m** : Create new folder inside loaded `.st` floppy image
 * **F10** or **q** : Quit Application
 
 ### 💾 Format Details
@@ -233,84 +235,87 @@ class OpenImageModal(ModalScreen):
         self.dismiss(None)
 
 
-class GotoHostDirModal(ModalScreen):
+class BaseInputModal(ModalScreen):
+    """Reusable single-line text prompt modal."""
+
+    BINDINGS = [("escape", "dismiss_modal", "Cancel")]
+
+    def __init__(self, title_text, default_value="", placeholder="", confirm_label="Confirm [Enter]", dialog_id="create_folder_dialog"):
+        super().__init__()
+        self.title_text = title_text
+        self.default_value = default_value
+        self.placeholder = placeholder
+        self.confirm_label = confirm_label
+        self.dialog_id = dialog_id
+
+    def compose(self) -> ComposeResult:
+        yield Container(
+            Static(self.title_text, id="prompt_modal_title"),
+            Input(value=self.default_value, placeholder=self.placeholder, id="prompt_modal_input"),
+            Horizontal(
+                Button(self.confirm_label, variant="primary", id="prompt_modal_confirm_btn"),
+                Button("Cancel [Esc]", variant="error", id="prompt_modal_cancel_btn"),
+                id="prompt_modal_actions"
+            ),
+            id=self.dialog_id
+        )
+
+    def on_mount(self) -> None:
+        self.query_one("#prompt_modal_input", Input).focus()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        val = event.value.strip()
+        if val:
+            self.dismiss(val)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "prompt_modal_confirm_btn":
+            val = self.query_one("#prompt_modal_input", Input).value.strip()
+            self.dismiss(val if val else None)
+        elif event.button.id == "prompt_modal_cancel_btn":
+            self.dismiss(None)
+
+    def action_dismiss_modal(self) -> None:
+        self.dismiss(None)
+
+
+class GotoHostDirModal(BaseInputModal):
     """Modal dialog for entering a custom host directory path."""
 
-    BINDINGS = [("escape", "dismiss_modal", "Cancel")]
-
     def __init__(self, current_dir):
-        super().__init__()
-        self.current_dir = current_dir
-
-    def compose(self) -> ComposeResult:
-        yield Container(
-            Static("📂 Enter Linux Destination Directory Path:", id="goto_title"),
-            Input(value=self.current_dir, placeholder="/path/to/directory", id="goto_input"),
-            Horizontal(
-                Button("Go / Change [Enter]", variant="primary", id="goto_confirm_btn"),
-                Button("Cancel [Esc]", variant="error", id="goto_cancel_btn"),
-                id="goto_actions"
-            ),
-            id="goto_dialog"
+        super().__init__(
+            title_text="📂 Enter Linux Destination Directory Path:",
+            default_value=current_dir,
+            placeholder="/path/to/directory",
+            confirm_label="Go / Change [Enter]",
+            dialog_id="goto_dialog",
         )
 
-    def on_mount(self) -> None:
-        self.query_one("#goto_input", Input).focus()
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        val = event.value.strip()
-        if val:
-            self.dismiss(val)
+class CreateFolderModal(BaseInputModal):
+    """Modal dialog for creating a new folder in a directory."""
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "goto_confirm_btn":
-            val = self.query_one("#goto_input", Input).value.strip()
-            self.dismiss(val if val else None)
-        elif event.button.id == "goto_cancel_btn":
-            self.dismiss(None)
-
-    def action_dismiss_modal(self) -> None:
-        self.dismiss(None)
-
-
-class CreateFolderModal(ModalScreen):
-    """Modal dialog for creating a new folder in the host directory."""
-
-    BINDINGS = [("escape", "dismiss_modal", "Cancel")]
-
-    def __init__(self, current_dir):
-        super().__init__()
-        self.current_dir = current_dir
-
-    def compose(self) -> ComposeResult:
-        yield Container(
-            Static(f"📁 Create New Folder in: {self.current_dir}", id="create_folder_title"),
-            Input(placeholder="Enter new folder name...", id="create_folder_input"),
-            Horizontal(
-                Button("Create [Enter]", variant="primary", id="create_folder_confirm_btn"),
-                Button("Cancel [Esc]", variant="error", id="create_folder_cancel_btn"),
-                id="create_folder_actions"
-            ),
-            id="create_folder_dialog"
+    def __init__(self, current_dir, target_label="Linux Host"):
+        super().__init__(
+            title_text=f"📁 Create New Folder in {target_label}: {current_dir}",
+            default_value="",
+            placeholder="Enter new folder name...",
+            confirm_label="Create [Enter]",
+            dialog_id="create_folder_dialog",
         )
 
-    def on_mount(self) -> None:
-        self.query_one("#create_folder_input", Input).focus()
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        val = event.value.strip()
-        if val:
-            self.dismiss(val)
+class CreateEmptyImageModal(BaseInputModal):
+    """Modal dialog for creating a new empty 720KB Atari ST (.st) image."""
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "create_folder_confirm_btn":
-            val = self.query_one("#create_folder_input", Input).value.strip()
-            self.dismiss(val if val else None)
-        elif event.button.id == "create_folder_cancel_btn":
-            self.dismiss(None)
-
-    def action_dismiss_modal(self) -> None:
-        self.dismiss(None)
+    def __init__(self, current_dir):
+        super().__init__(
+            title_text=f"💾 Create Empty 720 KB Atari ST Image (.st) in: {current_dir}",
+            default_value="blank_720k.st",
+            placeholder="filename.st",
+            confirm_label="Create 720KB .ST [Enter]",
+            dialog_id="create_folder_dialog",
+        )
 
 
 class AtariSTExtractorApp(App):
@@ -412,7 +417,7 @@ class AtariSTExtractorApp(App):
         border: solid $secondary;
     }
 
-    #goto_dialog {
+    #goto_dialog, #create_folder_dialog {
         padding: 1 2;
         background: $surface;
         border: thick $accent;
@@ -420,38 +425,20 @@ class AtariSTExtractorApp(App):
         height: auto;
     }
 
-    #goto_title {
-        text-style: bold;
-        margin-bottom: 1;
-    }
-
-    #goto_input {
-        margin-bottom: 1;
-    }
-
-    #goto_actions {
-        height: 3;
-        align: right middle;
-    }
-
     #create_folder_dialog {
-        padding: 1 2;
-        background: $surface;
         border: thick $success;
-        width: 70%;
-        height: auto;
     }
 
-    #create_folder_title {
+    #prompt_modal_title {
         text-style: bold;
         margin-bottom: 1;
     }
 
-    #create_folder_input {
+    #prompt_modal_input {
         margin-bottom: 1;
     }
 
-    #create_folder_actions {
+    #prompt_modal_actions {
         height: 3;
         align: right middle;
     }
@@ -495,12 +482,16 @@ class AtariSTExtractorApp(App):
         Binding("v", "preview_file", "Preview File", show=False),
         Binding("f4", "goto_host_dir", "Go to Host Dir", show=True),
         Binding("g", "goto_host_dir", "Go to Host Dir", show=False),
-        Binding("f5", "extract_selected", "Extract Selected", show=True),
-        Binding("c", "extract_selected", "Extract Selected", show=False),
+        Binding("f5", "copy_selected", "Copy/Extract", show=True),
+        Binding("c", "copy_selected", "Copy/Extract", show=False),
         Binding("f6", "extract_all", "Extract All", show=True),
         Binding("a", "extract_all", "Extract All", show=False),
         Binding("f7", "create_folder", "New Folder", show=True),
         Binding("n", "create_folder", "New Folder", show=False),
+        Binding("f8", "create_empty_image", "New 720K .ST", show=True),
+        Binding("e", "create_empty_image", "New 720K .ST", show=False),
+        Binding("f9", "create_st_folder", "New ST Dir", show=True),
+        Binding("m", "create_st_folder", "New ST Dir", show=False),
         Binding("space", "toggle_selection", "Select/Unselect", show=True),
         Binding("f10", "quit", "Quit", show=True),
         Binding("q", "quit", "Quit", show=False),
@@ -513,7 +504,8 @@ class AtariSTExtractorApp(App):
         self.host_dir = os.path.abspath(os.path.expanduser(initial_host_dir or os.getcwd()))
         self.st_current_cluster = 0 # 0 means root
         self.st_path_stack = [] # [(name, cluster)]
-        self.st_selected_items = set() # Set of filenames in current view
+        self.st_selected_items = set() # Set of filenames in current ST view
+        self.host_selected_items = set() # Set of filenames in current Host view
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -536,7 +528,7 @@ class AtariSTExtractorApp(App):
             ),
             id="main_layout"
         )
-        yield Static("Ready. Press F2 to open a .st or .msa floppy disk image.", id="status_bar")
+        yield Static("Ready. Press F2 to open a .st/.msa image, or F8 to create an empty 720KB .st image.", id="status_bar")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -547,7 +539,7 @@ class AtariSTExtractorApp(App):
 
         # Setup Host Table
         host_table = self.query_one("#host_table", DataTable)
-        host_table.add_columns("Name", "Size", "Type", "Modified")
+        host_table.add_columns("Sel", "Name", "Size", "Type", "Modified")
         host_table.cursor_type = "row"
 
         self.refresh_host_table()
@@ -582,9 +574,12 @@ class AtariSTExtractorApp(App):
         st_table.clear()
 
         path_str = "A:\\" + "\\".join(p[0] for p in self.st_path_stack)
-        self.query_one("#st_pane_path", Static).update(f"Path: {path_str}")
-
-        if not self.st_image:
+        if self.st_image:
+            free_kb = self.st_image.get_free_bytes() // 1024
+            total_kb = self.st_image.get_total_data_bytes() // 1024
+            self.query_one("#st_pane_path", Static).update(f"Path: {path_str}  |  Free: {free_kb} KB / {total_kb} KB")
+        else:
+            self.query_one("#st_pane_path", Static).update(f"Path: {path_str}")
             return
 
         try:
@@ -624,7 +619,7 @@ class AtariSTExtractorApp(App):
         self.query_one("#host_pane_path", Static).update(f"Path: {self.host_dir}")
 
         if os.path.dirname(self.host_dir) != self.host_dir:
-            host_table.add_row("📁 ..", "<DIR>", "Folder", "-")
+            host_table.add_row("[ ]", "📁 ..", "<DIR>", "Folder", "-")
 
         try:
             items = os.listdir(self.host_dir)
@@ -672,8 +667,9 @@ class AtariSTExtractorApp(App):
             except Exception:
                 mtime = "-"
 
+            is_sel = "[*]" if item in self.host_selected_items else "[ ]"
             name_display = f"📁 {item}" if is_dir else f"📄 {item}"
-            host_table.add_row(name_display, size_str, type_str, mtime)
+            host_table.add_row(is_sel, name_display, size_str, type_str, mtime)
 
     # Event Handlers & Actions
     def action_switch_pane(self) -> None:
@@ -708,6 +704,7 @@ class AtariSTExtractorApp(App):
                         self.notify(f"Could not create directory '{expanded}': {e}", severity="error")
                         return
                 self.host_dir = expanded
+                self.host_selected_items.clear()
                 self.refresh_host_table()
                 self.query_one("#host_table", DataTable).focus()
                 self.set_status(f"Host directory set to: {self.host_dir}")
@@ -729,30 +726,91 @@ class AtariSTExtractorApp(App):
 
         self.push_screen(CreateFolderModal(self.host_dir), handle_create)
 
-    def action_toggle_selection(self) -> None:
-        st_table = self.query_one("#st_table", DataTable)
-        if not st_table.has_focus or not self.st_image:
+    def action_create_empty_image(self) -> None:
+        def handle_create_image(filename):
+            if not filename:
+                return
+            clean_name = os.path.basename(filename.strip())
+            if not clean_name:
+                self.notify("Invalid image filename.", severity="error")
+                return
+            if not clean_name.lower().endswith(".st"):
+                clean_name += ".st"
+            target_path = os.path.join(self.host_dir, clean_name)
+            if os.path.exists(target_path):
+                self.notify(f"File '{clean_name}' already exists in '{self.host_dir}'.", severity="error")
+                return
+            try:
+                STFloppyImage.create_empty_720kb(target_path)
+                self.refresh_host_table()
+                self.load_st_image(target_path)
+                self.set_status(f"Created and loaded empty 720KB .st image: {target_path}")
+            except Exception as e:
+                self.notify(f"Failed to create .st image: {e}", severity="error")
+
+        self.push_screen(CreateEmptyImageModal(self.host_dir), handle_create_image)
+
+    def action_create_st_folder(self) -> None:
+        if not self.st_image:
+            self.notify("No floppy image loaded. Press F2 to open or F8 to create one.", severity="warning")
+            return
+        if self.st_image.format_type != "ST":
+            self.notify("Cannot modify .MSA images directly. Create or open a .ST image.", severity="warning")
             return
 
-        row_idx = st_table.cursor_row
+        path_str = "A:\\" + "\\".join(p[0] for p in self.st_path_stack)
+
+        def handle_create_st_dir(folder_name):
+            if not folder_name:
+                return
+            backup = bytearray(self.st_image.data)
+            try:
+                entry = self.st_image.create_directory(folder_name, parent_cluster=self.st_current_cluster)
+                self.st_image.save()
+                self.refresh_st_table()
+                self.refresh_host_table()
+                self.notify(f"Created ST folder '{entry['name']}'", severity="information")
+                self.set_status(f"Created ST folder '{entry['name']}' in {path_str}")
+            except Exception as e:
+                self.st_image.data = backup
+                self.notify(f"Failed to create ST folder: {e}", severity="error")
+
+        self.push_screen(CreateFolderModal(path_str, target_label="Atari ST Image"), handle_create_st_dir)
+
+    def action_toggle_selection(self) -> None:
+        st_table = self.query_one("#st_table", DataTable)
+        host_table = self.query_one("#host_table", DataTable)
+
+        if st_table.has_focus and self.st_image:
+            table = st_table
+            selected_set = self.st_selected_items
+            refresh_fn = self.refresh_st_table
+        elif host_table.has_focus:
+            table = host_table
+            selected_set = self.host_selected_items
+            refresh_fn = self.refresh_host_table
+        else:
+            return
+
+        row_idx = table.cursor_row
         if row_idx is None or row_idx < 0:
             return
 
         try:
-            row_data = st_table.get_row_at(row_idx)
+            row_data = table.get_row_at(row_idx)
             raw_name = row_data[1]
             clean_name = raw_name.replace("📁 ", "").replace("📄 ", "")
 
             if clean_name == "..":
                 return
 
-            if clean_name in self.st_selected_items:
-                self.st_selected_items.remove(clean_name)
+            if clean_name in selected_set:
+                selected_set.remove(clean_name)
             else:
-                self.st_selected_items.add(clean_name)
+                selected_set.add(clean_name)
 
-            self.refresh_st_table()
-            st_table.move_cursor(row=row_idx)
+            refresh_fn()
+            table.move_cursor(row=row_idx)
         except Exception:
             pass
 
@@ -789,6 +847,62 @@ class AtariSTExtractorApp(App):
             self.push_screen(PreviewModal(clean_name, text_preview, hex_preview))
         except Exception as e:
             self.notify(f"Cannot preview file: {e}", severity="error")
+
+    def action_copy_selected(self) -> None:
+        host_table = self.query_one("#host_table", DataTable)
+        if host_table.has_focus:
+            self._copy_selected_from_host()
+        else:
+            self.action_extract_selected()
+
+    def _copy_selected_from_host(self) -> None:
+        if not self.st_image:
+            self.notify("No Atari ST image loaded. Press F2 to open or F8 to create a 720KB .st image.", severity="warning")
+            return
+        if self.st_image.format_type != "ST":
+            self.notify("Cannot copy files into .MSA images directly. Open or create a .ST image.", severity="warning")
+            return
+
+        host_table = self.query_one("#host_table", DataTable)
+        target_names = []
+        if self.host_selected_items:
+            target_names = sorted(self.host_selected_items, key=lambda s: s.lower())
+        else:
+            row_idx = host_table.cursor_row
+            if row_idx is not None:
+                try:
+                    row_data = host_table.get_row_at(row_idx)
+                    clean_name = row_data[1].replace("📁 ", "").replace("📄 ", "")
+                    if clean_name != "..":
+                        target_names = [clean_name]
+                except Exception:
+                    pass
+
+        if not target_names:
+            self.notify("No host files or folders selected to copy into image.", severity="warning")
+            return
+
+        backup = bytearray(self.st_image.data)
+        try:
+            count = 0
+            for name in target_names:
+                src_path = os.path.join(self.host_dir, name)
+                count += self.st_image.copy_host_path_recursive(
+                    src_path, dir_cluster=self.st_current_cluster, overwrite=True
+                )
+            self.st_image.save()
+        except Exception as e:
+            self.st_image.data = backup
+            self.notify(f"Failed to copy to ST image: {e}", severity="error")
+            self.set_status(f"Copy error: {e}")
+            return
+
+        self.host_selected_items.clear()
+        self.refresh_host_table()
+        self.refresh_st_table()
+        free_kb = self.st_image.get_free_bytes() // 1024
+        self.notify(f"Copied {count} file(s) into '{self.st_image.filename}' ({free_kb} KB free)", severity="information")
+        self.set_status(f"Copied {count} file(s) to {self.st_image.filename} ({free_kb} KB free)")
 
     def action_extract_selected(self) -> None:
         if not self.st_image:
@@ -875,18 +989,22 @@ class AtariSTExtractorApp(App):
         elif table.id == "host_table":
             try:
                 row_cells = table.get_row(event.row_key)
-                clean_name = row_cells[0].replace("📁 ", "").replace("📄 ", "")
+                clean_name = row_cells[1].replace("📁 ", "").replace("📄 ", "")
 
                 if clean_name == "..":
                     parent = os.path.dirname(self.host_dir)
                     if os.path.exists(parent) and parent != self.host_dir:
                         self.host_dir = parent
+                        self.host_selected_items.clear()
                         self.refresh_host_table()
                 else:
                     target = os.path.join(self.host_dir, clean_name)
                     if os.path.isdir(target):
                         self.host_dir = target
+                        self.host_selected_items.clear()
                         self.refresh_host_table()
+                    elif clean_name.lower().endswith(('.st', '.msa', '.img')):
+                        self.load_st_image(target)
             except Exception as err:
                 self.set_status(f"Error navigating host directory: {err}")
 
