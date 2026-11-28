@@ -6,15 +6,15 @@ Built with Python and [Textual](https://textual.textualize.io/), it features a M
 
 ```
 ┌─────────────────────────────────────────────────────────────┬─────────────────────────────────────────────────────────────┐
-│ 💾 ST Image: SPEED.ST [ST] — 720 KB (Double-Sided, 80 Track) │ 🐧 Linux Host Directory: /home/user/retro/extracted         │
+│ 💾 ST: SPEED.ST [ST] — 720 KB (Double-Sided, 80 Tracks)     │ 🐧 Linux Host Directory: /home/user/retro/extracted         │
 ├─────────────────────────────────────────────────────────────┼─────────────────────────────────────────────────────────────┤
 │ Path: A:\GAMES\DEMOS                                        │ Path: /home/user/retro/extracted                            │
-│ [ ] 📁 ..                                                   │ 📁 ..                                                       │
-│ [*] 📄 AUTORUN.PRG       12,480 B  NORM  2   1989-11-12 14:02│ 📁 demos                                                    │
-│ [ ] 📄 GRAPHICS.PI1      32,034 B  NORM  14  1990-03-15 10:11│ 📄 notes.txt                                                │
-│ [ ] 📄 MUSIC.SND         45,120 B  NORM  46  1990-04-02 18:30│                                                             │
+│ [ ] 📁 ..                                                   │ [ ] 📁 ..                                                   │
+│ [*] 📄 AUTORUN.PRG      12,480 B  NORM  2   1989-11-12 14:02│ [ ] 📁 demos                                                │
+│ [ ] 📄 GRAPHICS.PI1     32,034 B  NORM  14  1990-03-15 10:11│ [ ] 📄 notes.txt                                            │
+│ [ ] 📄 MUSIC.SND        45,120 B  NORM  46  1990-04-02 18:30│                                                             │
 └─────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────┘
-  F1 Help | F2 Open Image | F3 Preview | F4 Go to Host Dir | F5 Extract | F6 Extract All | F7 New Folder | Tab Switch Pane | F10 Quit
+  F1 Help | F2 Open | F3 Preview | F4 Host Dir | F5 Copy | F6 Extract All | F7 New Dir | F8 New 720K .ST | F9 New ST Dir | F10 Quit
 ```
 
 ---
